@@ -14,6 +14,8 @@ namespace Client
         private IPAddress tcpIpAdresa;
         private int tcpPort;
 
+        private Socket tcpSocket;
+
         public MainWindow()
         {
             InitializeComponent();
@@ -60,13 +62,31 @@ namespace Client
                 idIgraca = int.Parse(delovi[3]);
 
                 txtStatus.Text =
-                    "Uspesna prijava!\n" +
+                    "UDP prijava uspesna!\n" +
                     "ID igraca: " + idIgraca + "\n" +
-                    "TCP adresa: " + tcpIpAdresa + "\n" +
-                    "TCP port: " + tcpPort;
+                    "TCP povezivanje...";
+
+                tcpSocket = new Socket(
+                    AddressFamily.InterNetwork,
+                    SocketType.Stream,
+                    ProtocolType.Tcp);
+
+                string pravila = await Task.Run(
+                    () => PoveziSeTcp());
+
+                txtStatus.Text =
+                    "TCP konekcija uspesna!\n" +
+                    "ID igraca: " + idIgraca +
+                    "\n\n" + pravila;
             }
             catch (Exception ex)
             {
+                if (tcpSocket != null)
+                {
+                    tcpSocket.Close();
+                    tcpSocket = null;
+                }
+
                 txtStatus.Text = "Greska: " + ex.Message;
                 btnPrijava.IsEnabled = true;
             }
@@ -106,6 +126,35 @@ namespace Client
                 return Encoding.UTF8.GetString(
                     buffer, 0, primljeno);
             }
+        }
+
+        private string PoveziSeTcp()
+        {
+            IPEndPoint serverEP = new IPEndPoint(
+                tcpIpAdresa, tcpPort);
+
+            tcpSocket.Connect(serverEP);
+
+            string poruka =
+                MreznePostavke.Identifikacija +
+                "|" + idIgraca;
+
+            TcpPoruke.Posalji(tcpSocket, poruka);
+
+            string pravila =
+                TcpPoruke.Primi(tcpSocket);
+
+            return pravila;
+        }
+
+        protected override void OnClosed(EventArgs e)
+        {
+            if (tcpSocket != null)
+            {
+                tcpSocket.Close();
+            }
+
+            base.OnClosed(e);
         }
     }
 }

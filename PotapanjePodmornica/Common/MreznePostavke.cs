@@ -13,5 +13,8 @@ namespace Common
 
         public const string Prijava = "PRIJAVA";
         public const string Konekcija = "KONEKCIJA";
+
+        public const string Identifikacija =
+            "IDENTIFIKACIJA";
     }
 }
