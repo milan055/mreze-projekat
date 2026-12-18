@@ -5,6 +5,9 @@ using System.Text;
 using System.Threading.Tasks;
 using System.Windows;
 using Common;
+using System.Text.RegularExpressions;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 
 namespace Client
 {
@@ -15,6 +18,8 @@ namespace Client
         private int tcpPort;
 
         private Socket tcpSocket;
+        private int dimenzijaTable;
+        private int dozvoljeniPromasaji;
 
         public MainWindow()
         {
@@ -74,10 +79,14 @@ namespace Client
                 string pravila = await Task.Run(
                     () => PoveziSeTcp());
 
+                PrikaziPravila(pravila);
+
                 txtStatus.Text =
-                    "TCP konekcija uspesna!\n" +
-                    "ID igraca: " + idIgraca +
-                    "\n\n" + pravila;
+                    "UDP prijava i TCP konekcija uspesne.";
+
+                txtIpAdresa.IsEnabled = false;
+
+                btnPrijava.Content = "POVEZAN";
 
                 btnTest.IsEnabled = true;
             }
@@ -183,6 +192,80 @@ namespace Client
                     "Greska: " + ex.Message;
 
                 tcpSocket.Close();
+            }
+        }
+
+        private void PrikaziPravila(string pravila)
+        {
+            Match rezultat = Regex.Match(
+                pravila,
+                @"Velicina table je (\d+)x(\d+),.*" +
+                @"Ukupno dozvoljen broj promasaja: (\d+)");
+
+            if (!rezultat.Success)
+            {
+                throw new InvalidOperationException(
+                    "Neispravna pravila igre.");
+            }
+
+            dimenzijaTable =
+                int.Parse(rezultat.Groups[1].Value);
+
+            int drugaDimenzija =
+                int.Parse(rezultat.Groups[2].Value);
+
+            dozvoljeniPromasaji =
+                int.Parse(rezultat.Groups[3].Value);
+
+            if (dimenzijaTable != drugaDimenzija ||
+                dimenzijaTable < 4 ||
+                dimenzijaTable > 40 ||
+                dozvoljeniPromasaji < 1)
+            {
+                throw new InvalidOperationException(
+                    "Neispravna dimenzija ili limit igre.");
+            }
+
+            txtIgrac.Text = idIgraca.ToString();
+
+            txtDimenzija.Text =
+                dimenzijaTable + " x " + dimenzijaTable;
+
+            txtLimit.Text =
+                dozvoljeniPromasaji.ToString();
+
+            txtFaza.Text = "Povezan";
+
+            txtUputstvo.Text =
+                "Table su spremne. Postavljanje podmornica sledi.";
+
+            KreirajTablu(mojaTabla);
+            KreirajTablu(protivnickaTabla);
+        }
+
+        private void KreirajTablu(UniformGrid tabla)
+        {
+            tabla.Children.Clear();
+
+            tabla.Rows = dimenzijaTable;
+            tabla.Columns = dimenzijaTable;
+
+            for (int i = 1;
+                i <= dimenzijaTable * dimenzijaTable;
+                i++)
+            {
+                Button polje = new Button();
+
+                polje.Content = i.ToString();
+
+                polje.Tag = i;
+
+                polje.Style =
+                    (Style)FindResource("PoljeTable");
+
+                polje.IsEnabled = false;
+
+                tabla.Children.Add(polje);
             }
         }
 
