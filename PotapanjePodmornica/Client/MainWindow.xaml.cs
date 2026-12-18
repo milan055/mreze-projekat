@@ -78,6 +78,8 @@ namespace Client
                     "TCP konekcija uspesna!\n" +
                     "ID igraca: " + idIgraca +
                     "\n\n" + pravila;
+
+                btnTest.IsEnabled = true;
             }
             catch (Exception ex)
             {
@@ -145,6 +147,43 @@ namespace Client
                 TcpPoruke.Primi(tcpSocket);
 
             return pravila;
+        }
+
+        private async void btnTest_Click(object sender, RoutedEventArgs e)
+        {
+            string poruka = txtTestPoruka.Text;
+
+            if (string.IsNullOrWhiteSpace(poruka))
+            {
+                txtTestOdgovor.Text =
+                    "Unesite test poruku.";
+
+                return;
+            }
+
+            btnTest.IsEnabled = false;
+
+            try
+            {
+                string odgovor = await Task.Run(() =>
+                {
+                    TcpPoruke.Posalji(
+                        tcpSocket, poruka);
+
+                    return TcpPoruke.Primi(tcpSocket);
+                });
+
+                txtTestOdgovor.Text = odgovor;
+
+                btnTest.IsEnabled = true;
+            }
+            catch (Exception ex)
+            {
+                txtTestOdgovor.Text =
+                    "Greska: " + ex.Message;
+
+                tcpSocket.Close();
+            }
         }
 
         protected override void OnClosed(EventArgs e)

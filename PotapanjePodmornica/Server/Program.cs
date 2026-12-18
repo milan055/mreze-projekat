@@ -219,15 +219,19 @@ namespace Server
             Console.WriteLine(
                 "Pravila igre poslata svim igracima.");
 
-            Console.WriteLine(
-                "Pritisnite taster za kraj testiranja.");
+            PollingServer pollingServer =
+                new PollingServer(tcpKlijenti);
+
+            pollingServer.Pokreni((id, poruka) =>
+            {
+                Console.WriteLine(
+                    "Igrac " + id + ": " + poruka);
+
+                pollingServer.Posalji(
+                    id, "Primljeno: " + poruka);
+            });
 
             Console.ReadKey();
-
-            foreach (Socket klijent in tcpKlijenti.Values)
-            {
-                klijent.Close();
-            }
         }
     }
 }
