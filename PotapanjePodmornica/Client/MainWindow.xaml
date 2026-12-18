@@ -278,11 +278,57 @@
                         Padding="18"
                         Margin="0,0,0,16">
 
-                    <TextBlock x:Name="txtUputstvo"
-                               Text="Prijavite se za pocetak igre."
-                               TextWrapping="Wrap"
-                               Foreground="#38BDF8"
-                               FontSize="15"/>
+                    <StackPanel>
+
+                        <TextBlock x:Name="txtUputstvo"
+                                   Text="Prijavite se za pocetak igre."
+                                   TextWrapping="Wrap"
+                                   Foreground="#38BDF8"
+                                   FontSize="15"/>
+
+                        <WrapPanel Margin="0,15,0,0">
+
+                            <TextBlock Text="Orijentacija:"
+                                       VerticalAlignment="Center"
+                                       Margin="0,0,10,0"/>
+
+                            <ComboBox x:Name="cmbOrijentacija"
+                                        Width="140"
+                                        Height="35"
+                                        SelectedIndex="0"
+                                        IsEnabled="False"
+                                        Margin="0,0,12,0">
+
+                                <ComboBoxItem Content="Dole i desno"/>
+                                <ComboBoxItem Content="Dole i levo"/>
+                                <ComboBoxItem Content="Gore i desno"/>
+                                <ComboBoxItem Content="Gore i levo"/>
+
+                            </ComboBox>
+
+                            <Button x:Name="btnPonisti"
+                                    Content="PONISTI"
+                                    IsEnabled="False"
+                                    Click="btnPonisti_Click"
+                                    Background="#334155"
+                                    Margin="0,0,10,0"/>
+
+                            <Button x:Name="btnOcisti"
+                                    Content="OBRISI SVE"
+                                    IsEnabled="False"
+                                    Click="btnOcisti_Click"
+                                    Background="#BE123C"
+                                    Margin="0,0,15,0"/>
+
+                            <TextBlock x:Name="txtBrojPodmornica"
+                                        Text="Podmornice: 0"
+                                        Foreground="#38BDF8"
+                                        FontWeight="Bold"
+                                        VerticalAlignment="Center"/>
+
+                        </WrapPanel>
+
+                    </StackPanel>
 
                 </Border>
 

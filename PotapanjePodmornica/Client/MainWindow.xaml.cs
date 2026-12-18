@@ -8,6 +8,8 @@ using Common;
 using System.Text.RegularExpressions;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using System.Collections.Generic;
+using System.Windows.Media;
 
 namespace Client
 {
@@ -20,6 +22,7 @@ namespace Client
         private Socket tcpSocket;
         private int dimenzijaTable;
         private int dozvoljeniPromasaji;
+        private List<int[]> postavljenePodmornice = new List<int[]>();
 
         public MainWindow()
         {
@@ -236,11 +239,19 @@ namespace Client
 
             txtFaza.Text = "Povezan";
 
+            txtFaza.Text = "Postavljanje podmornica";
+
             txtUputstvo.Text =
-                "Table su spremne. Postavljanje podmornica sledi.";
+                "Izaberite orijentaciju i kliknite na svoju tablu.";
+
+            postavljenePodmornice.Clear();
 
             KreirajTablu(mojaTabla);
             KreirajTablu(protivnickaTabla);
+
+            cmbOrijentacija.IsEnabled = true;
+
+            OsveziPostavljanje();
         }
 
         private void KreirajTablu(UniformGrid tabla)
@@ -263,10 +274,212 @@ namespace Client
                 polje.Style =
                     (Style)FindResource("PoljeTable");
 
-                polje.IsEnabled = false;
+                polje.IsEnabled = tabla == mojaTabla;
+
+                if (tabla == mojaTabla)
+                {
+                    polje.Click += MojePolje_Click;
+                }
 
                 tabla.Children.Add(polje);
             }
+        }
+
+        private void MojePolje_Click(object sender, RoutedEventArgs e)
+        {
+            if (postavljenePodmornice.Count >=
+                dimenzijaTable)
+            {
+                txtUputstvo.Text =
+                    "Sve podmornice su postavljene.";
+
+                return;
+            }
+
+            Button dugme = (Button)sender;
+
+            int polje = (int)dugme.Tag;
+
+            int red = (polje - 1) / dimenzijaTable;
+
+            int kolona = (polje - 1) % dimenzijaTable;
+
+            int orijentacija = cmbOrijentacija.SelectedIndex;
+
+            int drugiRed = red;
+
+            int drugaKolona = kolona;
+
+            switch (orijentacija)
+            {
+                case 0:
+                    drugiRed++;
+                    drugaKolona++;
+                    break;
+
+                case 1:
+                    drugiRed++;
+                    drugaKolona--;
+                    break;
+
+                case 2:
+                    drugiRed--;
+                    drugaKolona++;
+                    break;
+
+                case 3:
+                    drugiRed--;
+                    drugaKolona--;
+                    break;
+            }
+
+            if (drugiRed < 0 ||
+                drugiRed >= dimenzijaTable ||
+                drugaKolona < 0 ||
+                drugaKolona >= dimenzijaTable)
+            {
+                txtUputstvo.Text =
+                    "Podmornica izlazi van table.";
+
+                return;
+            }
+
+            int drugoPolje =
+                drugiRed * dimenzijaTable + kolona + 1;
+
+            int trecePolje =
+                red * dimenzijaTable + drugaKolona + 1;
+
+            int[] novaPodmornica =
+            {
+                polje,
+                drugoPolje,
+                trecePolje
+            };
+
+            if (!MozePostavljanje(novaPodmornica))
+            {
+                txtUputstvo.Text =
+                    "Podmornice ne smeju da se dodiruju.";
+
+                return;
+            }
+
+            postavljenePodmornice.Add(novaPodmornica);
+
+            OsveziPostavljanje();
+
+            if (postavljenePodmornice.Count ==
+                dimenzijaTable)
+            {
+                txtUputstvo.Text =
+                    "Uspesno ste postavili sve podmornice!";
+            }
+            else
+            {
+                txtUputstvo.Text =
+                    "Podmornica je postavljena.";
+            }
+        }
+
+        private bool MozePostavljanje(int[] novaPodmornica)
+        {
+            foreach (int novoPolje in novaPodmornica)
+            {
+                int noviRed =
+                    (novoPolje - 1) / dimenzijaTable;
+
+                int novaKolona =
+                    (novoPolje - 1) % dimenzijaTable;
+
+                foreach (int[] podmornica
+                    in postavljenePodmornice)
+                {
+                    foreach (int staroPolje in podmornica)
+                    {
+                        int stariRed =
+                            (staroPolje - 1) / dimenzijaTable;
+
+                        int staraKolona =
+                            (staroPolje - 1) % dimenzijaTable;
+
+                        if (Math.Abs(noviRed - stariRed) <= 1 &&
+                            Math.Abs(novaKolona - staraKolona) <= 1)
+                        {
+                            return false;
+                        }
+                    }
+                }
+            }
+
+            return true;
+        }
+
+        private void OsveziPostavljanje()
+        {
+            Brush bojaPolja =
+                new SolidColorBrush(
+                    Color.FromRgb(25, 48, 73));
+
+            Brush bojaPodmornice =
+                new SolidColorBrush(
+                    Color.FromRgb(8, 145, 178));
+
+            foreach (Button polje in mojaTabla.Children)
+            {
+                polje.Background = bojaPolja;
+            }
+
+            foreach (int[] podmornica
+                in postavljenePodmornice)
+            {
+                foreach (int brojPolja in podmornica)
+                {
+                    Button polje = (Button)
+                        mojaTabla.Children[brojPolja - 1];
+
+                    polje.Background = bojaPodmornice;
+                }
+            }
+
+            txtBrojPodmornica.Text =
+                "Podmornice: " +
+                postavljenePodmornice.Count +
+                " / " + dimenzijaTable;
+
+            btnPonisti.IsEnabled =
+                postavljenePodmornice.Count > 0;
+
+            btnOcisti.IsEnabled =
+                postavljenePodmornice.Count > 0;
+        }
+
+        private void btnPonisti_Click(
+    object sender, RoutedEventArgs e)
+        {
+            if (postavljenePodmornice.Count > 0)
+            {
+                int indeks =
+                    postavljenePodmornice.Count - 1;
+
+                postavljenePodmornice.RemoveAt(indeks);
+
+                OsveziPostavljanje();
+
+                txtUputstvo.Text =
+                    "Poslednja podmornica je uklonjena.";
+            }
+        }
+
+        private void btnOcisti_Click(
+            object sender, RoutedEventArgs e)
+        {
+            postavljenePodmornice.Clear();
+
+            OsveziPostavljanje();
+
+            txtUputstvo.Text =
+                "Sve podmornice su uklonjene.";
         }
 
         protected override void OnClosed(EventArgs e)
