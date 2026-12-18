@@ -23,6 +23,9 @@ namespace Client
         private int dimenzijaTable;
         private int dozvoljeniPromasaji;
         private List<int[]> postavljenePodmornice = new List<int[]>();
+        private bool postavljanjeZakljucano = false;
+        private bool cekamPotvrdu = false;
+        private bool zatvorenProzor = false;
 
         public MainWindow()
         {
@@ -91,7 +94,7 @@ namespace Client
 
                 btnPrijava.Content = "POVEZAN";
 
-                btnTest.IsEnabled = true;
+                _ = PrijemPoruka(tcpSocket);
             }
             catch (Exception ex)
             {
@@ -161,43 +164,6 @@ namespace Client
             return pravila;
         }
 
-        private async void btnTest_Click(object sender, RoutedEventArgs e)
-        {
-            string poruka = txtTestPoruka.Text;
-
-            if (string.IsNullOrWhiteSpace(poruka))
-            {
-                txtTestOdgovor.Text =
-                    "Unesite test poruku.";
-
-                return;
-            }
-
-            btnTest.IsEnabled = false;
-
-            try
-            {
-                string odgovor = await Task.Run(() =>
-                {
-                    TcpPoruke.Posalji(
-                        tcpSocket, poruka);
-
-                    return TcpPoruke.Primi(tcpSocket);
-                });
-
-                txtTestOdgovor.Text = odgovor;
-
-                btnTest.IsEnabled = true;
-            }
-            catch (Exception ex)
-            {
-                txtTestOdgovor.Text =
-                    "Greska: " + ex.Message;
-
-                tcpSocket.Close();
-            }
-        }
-
         private void PrikaziPravila(string pravila)
         {
             Match rezultat = Regex.Match(
@@ -236,8 +202,6 @@ namespace Client
 
             txtLimit.Text =
                 dozvoljeniPromasaji.ToString();
-
-            txtFaza.Text = "Povezan";
 
             txtFaza.Text = "Postavljanje podmornica";
 
@@ -447,15 +411,181 @@ namespace Client
                 postavljenePodmornice.Count +
                 " / " + dimenzijaTable;
 
-            btnPonisti.IsEnabled =
-                postavljenePodmornice.Count > 0;
+            btnPonisti.IsEnabled = !postavljanjeZakljucano && postavljenePodmornice.Count > 0;
 
             btnOcisti.IsEnabled =
+                !postavljanjeZakljucano &&
                 postavljenePodmornice.Count > 0;
+
+            btnPotvrdi.IsEnabled =
+                !postavljanjeZakljucano &&
+                postavljenePodmornice.Count ==
+                dimenzijaTable;
         }
 
-        private void btnPonisti_Click(
+        private void ZakljucajPostavljanje(bool zakljucano)
+        {
+            postavljanjeZakljucano = zakljucano;
+
+            cmbOrijentacija.IsEnabled = !zakljucano;
+
+            foreach (Button polje in mojaTabla.Children)
+            {
+                polje.IsEnabled = !zakljucano;
+            }
+
+            OsveziPostavljanje();
+        }
+
+        private async void btnPotvrdi_Click(
     object sender, RoutedEventArgs e)
+        {
+            if (postavljanjeZakljucano ||
+                tcpSocket == null ||
+                postavljenePodmornice.Count !=
+                dimenzijaTable)
+            {
+                return;
+            }
+
+            List<int> pozicije = new List<int>();
+
+            foreach (int[] podmornica
+                in postavljenePodmornice)
+            {
+                pozicije.AddRange(podmornica);
+            }
+
+            int[] polja = pozicije.ToArray();
+
+            string poruka =
+                MreznePostavke.Podmornice + "|" +
+                string.Join(",", polja);
+
+            cekamPotvrdu = true;
+
+            ZakljucajPostavljanje(true);
+
+            txtFaza.Text = "Cekanje potvrde servera";
+
+            txtUputstvo.Text =
+                "Podmornice se salju serveru...";
+
+            Socket socket = tcpSocket;
+
+            try
+            {
+                await Task.Run(() =>
+                {
+                    TcpPoruke.Posalji(socket, poruka);
+                });
+            }
+            catch (Exception ex)
+            {
+                PrikaziPrekid(socket, ex.Message);
+            }
+        }
+
+        private async Task PrijemPoruka(Socket socket)
+        {
+            try
+            {
+                while (!zatvorenProzor &&
+                       tcpSocket == socket)
+                {
+                    string poruka = await Task.Run(
+                        () => TcpPoruke.Primi(socket));
+
+                    if (zatvorenProzor ||
+                        tcpSocket != socket)
+                    {
+                        return;
+                    }
+
+                    ObradiPorukuServera(poruka);
+                }
+            }
+            catch (Exception ex)
+            {
+                PrikaziPrekid(socket, ex.Message);
+            }
+        }
+
+        private void ObradiPorukuServera(string poruka)
+        {
+            if (cekamPotvrdu &&
+                poruka == MreznePostavke.Spreman)
+            {
+                cekamPotvrdu = false;
+
+                txtFaza.Text = "Spreman za igru";
+
+                txtUputstvo.Text =
+                    "Server je prihvatio podmornice. " +
+                    "Cekanje ostalih igraca...";
+
+                return;
+            }
+
+            if (cekamPotvrdu &&
+                poruka.StartsWith(
+                    MreznePostavke.Greska + "|"))
+            {
+                cekamPotvrdu = false;
+
+                ZakljucajPostavljanje(false);
+
+                txtFaza.Text = "Postavljanje podmornica";
+
+                txtUputstvo.Text =
+                    poruka.Substring(
+                        MreznePostavke.Greska.Length + 1);
+
+                return;
+            }
+
+            if (cekamPotvrdu &&
+                poruka.StartsWith(
+                    "Primljeno: " +
+                    MreznePostavke.Podmornice + "|"))
+            {
+                txtUputstvo.Text =
+                    "Server je primio pozicije. " +
+                    "Cekanje validacije podmornica.";
+
+                return;
+            }
+
+            txtUputstvo.Text = poruka;
+        }
+        private void PrikaziPrekid(Socket socket, string greska)
+        {
+            if (zatvorenProzor ||
+                tcpSocket != socket)
+            {
+                return;
+            }
+
+            tcpSocket = null;
+
+            socket.Close();
+
+            cekamPotvrdu = false;
+
+            ZakljucajPostavljanje(true);
+
+            btnPrijava.Content = "PREKINUTA VEZA";
+
+            txtFaza.Text = "Diskonektovan";
+
+            txtStatus.Text = "Greska: " + greska;
+
+            txtUputstvo.Text =
+                "Konekcija sa serverom je prekinuta. " +
+                "Pokrenite novu igru.";
+        }
+
+        private void btnPonisti_Click(object sender, RoutedEventArgs e)
         {
             if (postavljenePodmornice.Count > 0)
             {
@@ -471,8 +601,7 @@ namespace Client
             }
         }
 
-        private void btnOcisti_Click(
-            object sender, RoutedEventArgs e)
+        private void btnOcisti_Click(object sender, RoutedEventArgs e)
         {
             postavljenePodmornice.Clear();
 
@@ -484,9 +613,12 @@ namespace Client
 
         protected override void OnClosed(EventArgs e)
         {
+            zatvorenProzor = true;
+
             if (tcpSocket != null)
             {
                 tcpSocket.Close();
+                tcpSocket = null;
             }
 
             base.OnClosed(e);

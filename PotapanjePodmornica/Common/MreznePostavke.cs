@@ -16,5 +16,9 @@ namespace Common
 
         public const string Identifikacija =
             "IDENTIFIKACIJA";
+
+        public const string Podmornice = "PODMORNICE";
+        public const string Spreman = "SPREMAN";
+        public const string Greska = "GRESKA";
     }
 }
