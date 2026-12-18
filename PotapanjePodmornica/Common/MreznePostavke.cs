@@ -20,5 +20,16 @@ namespace Common
         public const string Podmornice = "PODMORNICE";
         public const string Spreman = "SPREMAN";
         public const string Greska = "GRESKA";
+        public const string Pocetak = "POCETAK";
+        public const string Izbor = "IZBOR";
+        public const string Tabla = "TABLA";
+        public const string Gadjanje = "GADJANJE";
+
+        public const string Pogodio = "POGODIO";
+        public const string Promasio = "PROMASIO";
+        public const string Potopio = "POTOPIO";
+
+        public const string MojaTabla = "MOJATABLA";
+        public const string Igraci = "IGRACI";
     }
 }

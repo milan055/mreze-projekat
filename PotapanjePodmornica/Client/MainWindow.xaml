@@ -225,6 +225,27 @@
                                    FontSize="25"
                                    FontWeight="Bold"/>
 
+                        <Separator Margin="0,22,0,22"
+                                    Background="#334155"/>
+
+                        <TextBlock Text="Pogoci"
+                                   Foreground="#94A3B8"/>
+
+                        <TextBlock x:Name="txtPogoci"
+                                    Text="0"
+                                    Foreground="#38BDF8"
+                                    FontSize="25"
+                                    FontWeight="Bold"/>
+
+                        <TextBlock Text="Promasaji"
+                                    Foreground="#94A3B8"
+                                    Margin="0,12,0,0"/>
+
+                        <TextBlock x:Name="txtPromasaji"
+                                    Text="0"
+                                    FontSize="25"
+                                    FontWeight="Bold"/>
+
                     </StackPanel>
 
                 </ScrollViewer>
@@ -256,7 +277,8 @@
                                    Foreground="#38BDF8"
                                    FontSize="15"/>
 
-                        <WrapPanel Margin="0,15,0,0">
+                        <WrapPanel x:Name="panelPostavljanje"
+                                    Margin="0,15,0,0">
 
                             <TextBlock Text="Orijentacija:"
                                        VerticalAlignment="Center"
@@ -302,6 +324,27 @@
                                     Click="btnPotvrdi_Click"
                                     Background="#0891B2"
                                     Margin="15,0,0,0"/>
+
+                        </WrapPanel>
+
+                        <WrapPanel x:Name="panelGadjanje"
+                                    Visibility="Collapsed"
+                                    Margin="0,15,0,0">
+
+                            <TextBlock Text="Izaberite protivnika:"
+                                        VerticalAlignment="Center"
+                                        Margin="0,0,12,0"/>
+
+                            <ComboBox x:Name="cmbProtivnik"
+                                        Width="130"
+                                        Height="35"
+                                        IsEnabled="False"
+                                        Margin="0,0,12,0"/>
+
+                            <Button x:Name="btnIzaberiProtivnika"
+                                    Content="IZABERI"
+                                    IsEnabled="False"
+                                    Click="btnIzaberiProtivnika_Click"/>
 
                         </WrapPanel>
 

@@ -26,6 +26,12 @@ namespace Client
         private bool postavljanjeZakljucano = false;
         private bool cekamPotvrdu = false;
         private bool zatvorenProzor = false;
+        private bool igraUToku = false;
+        private bool cekamOdgovor = false;
+
+        private int idProtivnika = 0;
+
+        private string stanjeProtivnickeTable = "";
 
         public MainWindow()
         {
@@ -243,6 +249,10 @@ namespace Client
                 if (tabla == mojaTabla)
                 {
                     polje.Click += MojePolje_Click;
+                }
+                else
+                {
+                    polje.Click += ProtivnickoPolje_Click;
                 }
 
                 tabla.Children.Add(polje);
@@ -556,6 +566,11 @@ namespace Client
                 return;
             }
 
+            if (ObradiPorukuIgre(poruka))
+            {
+                return;
+            }
+
             txtUputstvo.Text = poruka;
         }
         private void PrikaziPrekid(Socket socket, string greska)
@@ -572,7 +587,16 @@ namespace Client
 
             cekamPotvrdu = false;
 
-            ZakljucajPostavljanje(true);
+            if (!igraUToku)
+            {
+                ZakljucajPostavljanje(true);
+            }
+
+            igraUToku = false;
+
+            cekamOdgovor = false;
+
+            OsveziKontroleGadjanja();
 
             btnPrijava.Content = "PREKINUTA VEZA";
 
@@ -609,6 +633,424 @@ namespace Client
 
             txtUputstvo.Text =
                 "Sve podmornice su uklonjene.";
+        }
+
+        private void ZapocniIgru(string igraci)
+        {
+            igraUToku = true;
+
+            cekamOdgovor = false;
+
+            idProtivnika = 0;
+
+            panelPostavljanje.Visibility =
+                Visibility.Collapsed;
+
+            panelGadjanje.Visibility =
+                Visibility.Visible;
+
+            txtFaza.Text = "Igra u toku";
+
+            txtUputstvo.Text =
+                "Izaberite protivnika.";
+
+            txtPogoci.Text = "0";
+
+            txtPromasaji.Text =
+                "0 / " + dozvoljeniPromasaji;
+
+            OsveziProtivnike(igraci);
+        }
+
+        private void OsveziProtivnike(string igraci)
+        {
+            cmbProtivnik.Items.Clear();
+
+            string[] delovi = igraci.Split(',');
+
+            foreach (string deo in delovi)
+            {
+                int id;
+
+                if (int.TryParse(deo, out id) &&
+                    id > 0 &&
+                    id != idIgraca &&
+                    !cmbProtivnik.Items.Contains(id))
+                {
+                    cmbProtivnik.Items.Add(id);
+                }
+            }
+
+            if (cmbProtivnik.Items.Contains(idProtivnika))
+            {
+                cmbProtivnik.SelectedItem = idProtivnika;
+            }
+            else if (cmbProtivnik.Items.Count > 0)
+            {
+                cmbProtivnik.SelectedIndex = 0;
+            }
+
+            if (!cekamOdgovor &&
+                !cmbProtivnik.Items.Contains(idProtivnika))
+            {
+                idProtivnika = 0;
+            }
+
+            OsveziKontroleGadjanja();
+        }
+
+        private void OsveziKontroleGadjanja()
+        {
+            bool mozeIzbor =
+                igraUToku &&
+                !cekamOdgovor &&
+                idProtivnika == 0 &&
+                cmbProtivnik.Items.Count > 0;
+
+            cmbProtivnik.IsEnabled = mozeIzbor;
+
+            btnIzaberiProtivnika.IsEnabled =
+                mozeIzbor;
+
+            foreach (Button polje
+                in protivnickaTabla.Children)
+            {
+                int indeks = (int)polje.Tag - 1;
+
+                polje.IsEnabled =
+                    igraUToku &&
+                    !cekamOdgovor &&
+                    idProtivnika > 0 &&
+                    cmbProtivnik.Items.Contains(
+                        idProtivnika) &&
+                    indeks < stanjeProtivnickeTable.Length &&
+                    stanjeProtivnickeTable[indeks] == '0';
+            }
+        }
+
+        private async void btnIzaberiProtivnika_Click(
+    object sender, RoutedEventArgs e)
+        {
+            if (!igraUToku ||
+                cekamOdgovor ||
+                idProtivnika != 0 ||
+                cmbProtivnik.SelectedItem == null)
+            {
+                return;
+            }
+
+            idProtivnika =
+                (int)cmbProtivnik.SelectedItem;
+
+            stanjeProtivnickeTable = "";
+
+            string poruka =
+                MreznePostavke.Izbor + "|" +
+                idProtivnika;
+
+            txtUputstvo.Text =
+                "Cekanje protivnicke table...";
+
+            await PosaljiZahtev(poruka);
+        }
+
+        private async Task PosaljiZahtev(string poruka)
+        {
+            Socket socket = tcpSocket;
+
+            if (socket == null)
+            {
+                return;
+            }
+
+            cekamOdgovor = true;
+
+            OsveziKontroleGadjanja();
+
+            try
+            {
+                await Task.Run(() =>
+                {
+                    TcpPoruke.Posalji(socket, poruka);
+                });
+            }
+            catch (Exception ex)
+            {
+                PrikaziPrekid(socket, ex.Message);
+            }
+        }
+
+        private async void ProtivnickoPolje_Click(
+    object sender, RoutedEventArgs e)
+        {
+            if (!igraUToku ||
+                cekamOdgovor ||
+                idProtivnika == 0)
+            {
+                return;
+            }
+
+            Button dugme = (Button)sender;
+
+            int polje = (int)dugme.Tag;
+
+            if (polje > stanjeProtivnickeTable.Length ||
+                stanjeProtivnickeTable[polje - 1] != '0')
+            {
+                return;
+            }
+
+            string poruka =
+                MreznePostavke.Gadjanje + "|" + polje;
+
+            txtUputstvo.Text =
+                "Gadjate polje " + polje + "...";
+
+            await PosaljiZahtev(poruka);
+        }
+
+        private void PrikaziStanjeTable(
+    UniformGrid tabla, string stanje)
+        {
+            if (stanje.Length !=
+                dimenzijaTable * dimenzijaTable)
+            {
+                throw new InvalidOperationException(
+                    "Neispravno stanje table.");
+            }
+
+            foreach (char znak in stanje)
+            {
+                if (znak != '0' &&
+                    znak != '#' &&
+                    znak != 'X')
+                {
+                    throw new InvalidOperationException(
+                        "Nepoznata oznaka polja.");
+                }
+            }
+
+            for (int i = 0; i < stanje.Length; i++)
+            {
+                Button polje =
+                    (Button)tabla.Children[i];
+
+                switch (stanje[i])
+                {
+                    case '0':
+
+                        if (tabla == protivnickaTabla)
+                        {
+                            polje.Content =
+                                (i + 1).ToString();
+
+                            polje.Background =
+                                new SolidColorBrush(
+                                    Color.FromRgb(25, 48, 73));
+                        }
+
+                        break;
+
+                    case '#':
+
+                        polje.Content = "#";
+
+                        polje.Background =
+                            new SolidColorBrush(
+                                Color.FromRgb(100, 116, 139));
+
+                        break;
+
+                    case 'X':
+
+                        polje.Content = "X";
+
+                        polje.Background =
+                            new SolidColorBrush(
+                                Color.FromRgb(190, 18, 60));
+
+                        break;
+                }
+            }
+        }
+
+        private void ObradiRezultatGadjanja(
+    string[] delovi)
+        {
+            if (delovi.Length != 6)
+            {
+                throw new InvalidOperationException(
+                    "Neispravan rezultat gadjanja.");
+            }
+
+            string rezultat = delovi[0];
+
+            int protivnik = int.Parse(delovi[1]);
+
+            int polje = int.Parse(delovi[2]);
+
+            int pogoci = int.Parse(delovi[3]);
+
+            int promasaji = int.Parse(delovi[4]);
+
+            if (!cekamOdgovor ||
+                protivnik != idProtivnika)
+            {
+                throw new InvalidOperationException(
+                    "Neocekivan rezultat gadjanja.");
+            }
+
+            stanjeProtivnickeTable = delovi[5];
+
+            PrikaziStanjeTable(
+                protivnickaTabla,
+                stanjeProtivnickeTable);
+
+            txtPogoci.Text = pogoci.ToString();
+
+            txtPromasaji.Text =
+                promasaji + " / " + dozvoljeniPromasaji;
+
+            cekamOdgovor = false;
+
+            if (rezultat == MreznePostavke.Pogodio)
+            {
+                txtUputstvo.Text =
+                    "Pogodili ste polje " + polje +
+                    "! Gadjajte ponovo.";
+            }
+            else if (rezultat ==
+                     MreznePostavke.Potopio)
+            {
+                txtUputstvo.Text =
+                    "Potopili ste podmornicu! " +
+                    "Gadjajte ponovo.";
+            }
+            else if (rezultat ==
+                     MreznePostavke.Promasio)
+            {
+                idProtivnika = 0;
+
+                txtUputstvo.Text =
+                    "Promasili ste. " +
+                    "Ponovo izaberite protivnika.";
+            }
+
+            if (!cmbProtivnik.Items.Contains(idProtivnika))
+            {
+                idProtivnika = 0;
+            }
+
+            OsveziKontroleGadjanja();
+        }
+
+        private bool ObradiPorukuIgre(string poruka)
+        {
+            string[] delovi = poruka.Split('|');
+
+            if (delovi[0] == MreznePostavke.Pocetak &&
+                delovi.Length == 2 &&
+                postavljanjeZakljucano &&
+                !cekamPotvrdu &&
+                !igraUToku)
+            {
+                ZapocniIgru(delovi[1]);
+
+                return true;
+            }
+
+            if (!igraUToku)
+            {
+                return false;
+            }
+
+            switch (delovi[0])
+            {
+                case MreznePostavke.Tabla:
+
+                    if (delovi.Length != 3 ||
+                        !cekamOdgovor ||
+                        int.Parse(delovi[1]) != idProtivnika)
+                    {
+                        throw new InvalidOperationException(
+                            "Neispravan odgovor za tablu.");
+                    }
+
+                    stanjeProtivnickeTable = delovi[2];
+
+                    PrikaziStanjeTable(
+                        protivnickaTabla,
+                        stanjeProtivnickeTable);
+
+                    cekamOdgovor = false;
+
+                    if (!cmbProtivnik.Items.Contains(
+                        idProtivnika))
+                    {
+                        idProtivnika = 0;
+
+                        txtUputstvo.Text =
+                            "Izaberite drugog protivnika.";
+                    }
+                    else
+                    {
+                        txtUputstvo.Text =
+                            "Izabrali ste igraca " +
+                            idProtivnika +
+                            ". Kliknite na polje za gadjanje.";
+                    }
+
+                    OsveziKontroleGadjanja();
+
+                    return true;
+
+                case MreznePostavke.Pogodio:
+                case MreznePostavke.Promasio:
+                case MreznePostavke.Potopio:
+
+                    ObradiRezultatGadjanja(delovi);
+
+                    return true;
+
+                case MreznePostavke.MojaTabla:
+
+                    if (delovi.Length == 2)
+                    {
+                        PrikaziStanjeTable(
+                            mojaTabla, delovi[1]);
+                    }
+
+                    return true;
+
+                case MreznePostavke.Igraci:
+
+                    if (delovi.Length == 2)
+                    {
+                        OsveziProtivnike(delovi[1]);
+                    }
+
+                    return true;
+
+                case MreznePostavke.Greska:
+
+                    if (cekamOdgovor)
+                    {
+                        cekamOdgovor = false;
+
+                        idProtivnika = 0;
+
+                        OsveziKontroleGadjanja();
+                    }
+
+                    txtUputstvo.Text =
+                        delovi.Length > 1
+                            ? delovi[1]
+                            : "Greska servera.";
+
+                    return true;
+            }
+
+            return false;
         }
 
         protected override void OnClosed(EventArgs e)
