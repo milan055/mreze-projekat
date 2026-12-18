@@ -31,5 +31,10 @@ namespace Common
 
         public const string MojaTabla = "MOJATABLA";
         public const string Igraci = "IGRACI";
+        public const string Eliminisan = "ELIMINISAN";
+        public const string Rezultat = "REZULTAT";
+
+        public const string Pobednik = "POBEDNIK";
+        public const string Gubitnik = "GUBITNIK";
     }
 }

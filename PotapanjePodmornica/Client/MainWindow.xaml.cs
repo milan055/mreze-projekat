@@ -28,6 +28,8 @@ namespace Client
         private bool zatvorenProzor = false;
         private bool igraUToku = false;
         private bool cekamOdgovor = false;
+        private bool eliminisan = false;
+        private bool igraZavrsena = false;
 
         private int idProtivnika = 0;
 
@@ -523,6 +525,21 @@ namespace Client
 
         private void ObradiPorukuServera(string poruka)
         {
+            if (igraZavrsena)
+            {
+                return;
+            }
+
+            if (ObradiZavrsetak(poruka))
+            {
+                return;
+            }
+
+            if (eliminisan)
+            {
+                return;
+            }
+
             if (cekamPotvrdu &&
                 poruka == MreznePostavke.Spreman)
             {
@@ -585,9 +602,14 @@ namespace Client
 
             socket.Close();
 
+            if (igraZavrsena)
+            {
+                return;
+            }
+
             cekamPotvrdu = false;
 
-            if (!igraUToku)
+            if (!igraUToku && !eliminisan)
             {
                 ZakljucajPostavljanje(true);
             }
@@ -1048,6 +1070,161 @@ namespace Client
                             : "Greska servera.";
 
                     return true;
+            }
+
+            return false;
+        }
+
+        private void EliminisiIgraca(string razlog)
+        {
+            eliminisan = true;
+
+            igraUToku = false;
+
+            cekamOdgovor = false;
+
+            idProtivnika = 0;
+
+            OsveziKontroleGadjanja();
+
+            panelGadjanje.Visibility =
+                Visibility.Collapsed;
+
+            panelRezultat.Visibility =
+                Visibility.Visible;
+
+            txtFaza.Text = "Eliminisan";
+
+            txtRezultatNaslov.Text =
+                "ELIMINISANI STE";
+
+            txtRezultatNaslov.Foreground =
+                new SolidColorBrush(
+                    Color.FromRgb(251, 113, 133));
+
+            if (razlog == "PROMASAJI")
+            {
+                txtRezultatDetalji.Text =
+                    "Dostigli ste dozvoljeni broj promasaja.";
+            }
+            else if (razlog == "PODMORNICE")
+            {
+                txtRezultatDetalji.Text =
+                    "Sve vase podmornice su potopljene.";
+            }
+            else
+            {
+                txtRezultatDetalji.Text =
+                    "Vise ne ucestvujete u igri.";
+            }
+
+            txtUputstvo.Text =
+                "Cekanje zavrsetka igre...";
+        }
+
+        private void ZavrsiIgru(string rezultat, int pogoci)
+        {
+            igraZavrsena = true;
+
+            igraUToku = false;
+
+            cekamOdgovor = false;
+
+            idProtivnika = 0;
+
+            OsveziKontroleGadjanja();
+
+            panelPostavljanje.Visibility =
+                Visibility.Collapsed;
+
+            panelGadjanje.Visibility =
+                Visibility.Collapsed;
+
+            panelRezultat.Visibility =
+                Visibility.Visible;
+
+            txtFaza.Text = "Igra zavrsena";
+
+            txtPogoci.Text = pogoci.ToString();
+
+            if (rezultat == MreznePostavke.Pobednik)
+            {
+                txtRezultatNaslov.Text = "POBEDA!";
+
+                txtRezultatNaslov.Foreground =
+                    new SolidColorBrush(
+                        Color.FromRgb(74, 222, 128));
+            }
+            else
+            {
+                txtRezultatNaslov.Text = "PORAZ";
+
+                txtRezultatNaslov.Foreground =
+                    new SolidColorBrush(
+                        Color.FromRgb(251, 113, 133));
+            }
+
+            txtRezultatDetalji.Text =
+                "Ukupno pogodaka: " + pogoci;
+
+            txtUputstvo.Text =
+                "Igra je zavrsena. " +
+                "Rezultat je primljen sa servera.";
+
+            btnPrijava.Content = "IGRA ZAVRSENA";
+
+            txtStatus.Text =
+                "TCP konekcija je zatvorena.";
+
+            if (tcpSocket != null)
+            {
+                Socket socket = tcpSocket;
+
+                tcpSocket = null;
+
+                socket.Close();
+            }
+        }
+
+        private bool ObradiZavrsetak(string poruka)
+        {
+            string[] delovi = poruka.Split('|');
+
+            if (delovi[0] == MreznePostavke.Eliminisan)
+            {
+                if (delovi.Length != 2)
+                {
+                    throw new InvalidOperationException(
+                        "Neispravna poruka eliminacije.");
+                }
+
+                EliminisiIgraca(delovi[1]);
+
+                return true;
+            }
+
+            if (delovi[0] == MreznePostavke.Rezultat)
+            {
+                int pogoci;
+
+                if (delovi.Length != 3 ||
+                    !int.TryParse(delovi[2], out pogoci) ||
+                    pogoci < 0)
+                {
+                    throw new InvalidOperationException(
+                        "Neispravan rezultat igre.");
+                }
+
+                if (delovi[1] != MreznePostavke.Pobednik &&
+                    delovi[1] != MreznePostavke.Gubitnik)
+                {
+                    throw new InvalidOperationException(
+                        "Nepoznat rezultat igre.");
+                }
+
+                ZavrsiIgru(delovi[1], pogoci);
+
+                return true;
             }
 
             return false;
